@@ -141,3 +141,24 @@ class AccountProfileTests(TestCase):
         self.assertTrue(
             response.url.startswith(reverse('accounts:login'))
         )
+
+
+class AccountPermissionTests(TestCase):
+
+    def setUp(self):
+        self.member = User.objects.create_user(
+            username='adminblockedmember',
+            email='adminblockedmember@example.com',
+            password='Secure-Test-Pass!2026',
+            role=User.Role.MEMBER,
+        )
+
+    def test_member_cannot_access_django_admin(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get('/admin/')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            response.url.startswith('/admin/login/')
+        )
