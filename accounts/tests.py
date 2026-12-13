@@ -1,6 +1,11 @@
-from django.test import TestCase
-from django.urls import reverse
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
+from django.test import TestCase, RequestFactory
+from django.urls import reverse
+
+from accounts.decorators import role_required
 
 User = get_user_model()
 
@@ -161,4 +166,72 @@ class AccountPermissionTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(
             response.url.startswith('/admin/login/')
+        )
+
+
+
+class RoleRequiredDecoratorTests(TestCase):
+
+    def setUp(self):
+        self.factory = RequestFactory()
+
+        @role_required(
+            User.Role.MANAGER,
+            User.Role.RECEPTION,
+        )
+        def protected_view(request):
+            return HttpResponse("Access granted")
+
+        self.protected_view = protected_view
+
+        self.manager = User.objects.create_user(
+            username='testmanager',
+            password='Secure-Test-Pass!2026',
+            role=User.Role.MANAGER,
+        )
+
+        self.reception = User.objects.create_user(
+            username='testreception',
+            password='Secure-Test-Pass!2026',
+            role=User.Role.RECEPTION,
+        )
+
+        self.member = User.objects.create_user(
+            username='testrolemember',
+            password='Secure-Test-Pass!2026',
+            role=User.Role.MEMBER,
+        )
+
+    def test_manager_has_access(self):
+        request = self.factory.get('/protected/')
+        request.user = self.manager
+
+        response = self.protected_view(request)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_reception_has_access(self):
+        request = self.factory.get('/protected/')
+        request.user = self.reception
+
+        response = self.protected_view(request)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_member_is_denied(self):
+        request = self.factory.get('/protected/')
+        request.user = self.member
+
+        with self.assertRaises(PermissionDenied):
+            self.protected_view(request)
+
+    def test_anonymous_user_is_redirected(self):
+        request = self.factory.get('/protected/')
+        request.user = AnonymousUser()
+
+        response = self.protected_view(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            response.url.startswith('/accounts/login/')
         )
