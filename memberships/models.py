@@ -57,14 +57,18 @@ class Membership(models.Model):
             self.duration_days = self.plan.duration_days
             self.price_paid = self.plan.price
 
-        self.end_date = (
-            self.start_date +
-            timedelta(days=self.duration_days - 1)
+        self.end_date = self.start_date + timedelta(
+            days=self.duration_days - 1
         )
 
-        update_fields = kwargs.get('update_fields')
-        if update_fields is not None and 'start_date' in update_fields:
-            kwargs['update_fields'] = set(update_fields) | {'end_date'}
+        if 'update_fields' in kwargs and kwargs['update_fields'] is not None:
+            if 'start_date' in kwargs['update_fields']:
+                update_fields = list(kwargs['update_fields'])
+
+                if 'end_date' not in update_fields:
+                    update_fields.append('end_date')
+
+                kwargs['update_fields'] = update_fields
 
         super().save(*args, **kwargs)
 

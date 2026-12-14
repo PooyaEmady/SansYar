@@ -28,7 +28,6 @@ class SignUpForm(UserCreationForm):
 
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.email = self.cleaned_data['email']
         user.role = User.Role.MEMBER
 
         if commit:
