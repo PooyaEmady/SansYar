@@ -235,3 +235,78 @@ class RoleRequiredDecoratorTests(TestCase):
         self.assertTrue(
             response.url.startswith('/accounts/login/')
         )
+
+
+
+
+
+class UserRoleStaffTests(TestCase):
+
+    def test_manager_is_staff(self):
+        user = User.objects.create_user(
+            username='staffmanager',
+            password='Test123456!',
+            role=User.Role.MANAGER,
+        )
+
+        self.assertTrue(user.is_staff)
+
+    def test_member_is_not_staff(self):
+        user = User.objects.create_user(
+            username='staffmember',
+            password='Test123456!',
+            role=User.Role.MEMBER,
+        )
+
+        self.assertFalse(user.is_staff)
+
+    def test_reception_is_not_staff(self):
+        user = User.objects.create_user(
+            username='staffreception',
+            password='Test123456!',
+            role=User.Role.RECEPTION,
+        )
+
+        self.assertFalse(user.is_staff)
+
+    def test_superuser_is_staff(self):
+        user = User.objects.create_superuser(
+            username='staffadmin',
+            email='admin@example.com',
+            password='Test123456!',
+        )
+
+        self.assertTrue(user.is_staff)
+
+    def test_staff_status_changes_with_role(self):
+        user = User.objects.create_user(
+            username='rolechange',
+            password='Test123456!',
+            role=User.Role.MEMBER,
+        )
+
+        user.role = User.Role.MANAGER
+        user.save()
+
+        user.refresh_from_db()
+        self.assertTrue(user.is_staff)
+
+        user.role = User.Role.MEMBER
+        user.save()
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_staff)
+
+    def test_staff_status_updates_with_update_fields(self):
+        user = User.objects.create_user(
+            username='partialupdate',
+            password='Test123456!',
+            role=User.Role.MEMBER,
+        )
+
+        user.role = User.Role.MANAGER
+        user.save(update_fields=['role'])
+
+        user.refresh_from_db()
+
+        self.assertTrue(user.is_staff)
