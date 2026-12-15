@@ -1,8 +1,12 @@
-from datetime import time
+from datetime import date, time
 from decimal import Decimal
+from django.contrib.auth import get_user_model
+from django.urls import reverse
 
 from django.core.exceptions import ValidationError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+
+User = get_user_model()
 
 from .validators import (
     validate_session_time_range,
@@ -10,6 +14,7 @@ from .validators import (
     validate_session_price,
 )
 from .forms import SessionDetailsForm
+from .models import Session
 
 
 class SessionTimeValidationTests(SimpleTestCase):
@@ -120,3 +125,171 @@ class SessionDetailsFormTests(SimpleTestCase):
         form = SessionDetailsForm(data=data)
 
         self.assertTrue(form.is_valid(), form.errors)
+
+
+class SessionModelTests(TestCase):
+
+    def get_valid_session(self, **kwargs):
+        data = {
+            'date': '2026-12-15',
+            'start_time': time(9, 0),
+            'end_time': time(10, 0),
+            'capacity': 20,
+            'price': Decimal('150000'),
+        }
+
+        data.update(kwargs)
+
+        return Session(**data)
+
+    def test_valid_session_can_be_saved(self):
+        session = self.get_valid_session()
+
+        session.full_clean()
+        session.save()
+
+        self.assertEqual(Session.objects.count(), 1)
+
+    def test_session_can_use_opening_and_closing_times(self):
+        session = self.get_valid_session(
+            start_time=time(7, 0),
+            end_time=time(23, 0)
+        )
+
+        session.full_clean()
+
+    def test_start_before_opening_time_is_invalid(self):
+        session = self.get_valid_session(
+            start_time=time(6, 0)
+        )
+
+        with self.assertRaises(ValidationError):
+            session.full_clean()
+
+    def test_end_after_closing_time_is_invalid(self):
+        session = self.get_valid_session(
+            end_time=time(23, 30)
+        )
+
+        with self.assertRaises(ValidationError):
+            session.full_clean()
+
+    def test_end_before_start_is_invalid(self):
+        session = self.get_valid_session(
+            start_time=time(15, 0),
+            end_time=time(14, 0)
+        )
+
+        with self.assertRaises(ValidationError):
+            session.full_clean()
+
+    def test_zero_capacity_is_invalid(self):
+        session = self.get_valid_session(capacity=0)
+
+        with self.assertRaises(ValidationError):
+            session.full_clean()
+
+    def test_negative_price_is_invalid(self):
+        session = self.get_valid_session(
+            price=Decimal('-100')
+        )
+
+        with self.assertRaises(ValidationError):
+            session.full_clean()
+
+    def test_zero_price_is_valid(self):
+        session = self.get_valid_session(
+            price=Decimal('0')
+        )
+
+        session.full_clean()
+
+
+class SessionAdminPermissionTests(TestCase):
+
+    def setUp(self):
+        self.manager = User.objects.create_user(
+            username='sessionmanager',
+            password='Test123456!',
+            role=User.Role.MANAGER,
+        )
+
+        self.member = User.objects.create_user(
+            username='sessionmember',
+            password='Test123456!',
+            role=User.Role.MEMBER,
+        )
+
+        self.reception = User.objects.create_user(
+            username='sessionreception',
+            password='Test123456!',
+            role=User.Role.RECEPTION,
+        )
+
+        self.session = Session.objects.create(
+            date=date(2026, 12, 15),
+            start_time=time(9, 0),
+            end_time=time(10, 0),
+            capacity=20,
+            price=Decimal('150000'),
+        )
+
+    def test_manager_can_view_sessions(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse('admin:gym_sessions_session_changelist')
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_can_add_session(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse('admin:gym_sessions_session_add')
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_can_change_session(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse(
+                'admin:gym_sessions_session_change',
+                args=[self.session.id]
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_cannot_delete_session(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse(
+                'admin:gym_sessions_session_delete',
+                args=[self.session.id]
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_member_cannot_access_session_admin(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse('admin:gym_sessions_session_changelist')
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_reception_cannot_access_session_admin(self):
+        self.client.force_login(self.reception)
+
+        response = self.client.get(
+            reverse('admin:gym_sessions_session_changelist')
+        )
+
+        self.assertEqual(response.status_code, 302)
