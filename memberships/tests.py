@@ -114,3 +114,13 @@ class MembershipTests(TestCase):
 
         self.assertEqual(membership.start_date, original_start)
         self.assertEqual(membership.end_date, original_end)
+
+    def test_membership_is_valid_on_end_date(self):
+        today = timezone.localdate()
+
+        membership = self.create_membership(
+            start_date=today - timedelta(days=29)
+        )
+
+        self.assertEqual(membership.end_date, today)
+        self.assertTrue(membership.is_valid)
