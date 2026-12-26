@@ -5,8 +5,10 @@ from .models import User
 
 class SignUpForm(UserCreationForm):
 
+    # Required email address
     email = forms.EmailField(required=True)
 
+    # Registration fields
     class Meta:
         model = User
         fields = (
@@ -16,6 +18,7 @@ class SignUpForm(UserCreationForm):
             'email',
         )
 
+    # Prevent duplicate email addresses
     def clean_email(self):
         email = self.cleaned_data['email']
 
@@ -26,6 +29,7 @@ class SignUpForm(UserCreationForm):
 
         return email
 
+    # Register new users as members
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = User.Role.MEMBER
