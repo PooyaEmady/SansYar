@@ -4,6 +4,7 @@ from django.db import models
 
 class User(AbstractUser):
 
+    # Available user roles
     class Role(models.TextChoices):
         MEMBER = 'member', 'Member'
         MANAGER = 'manager', 'Manager'
@@ -15,27 +16,26 @@ class User(AbstractUser):
         default=Role.MEMBER
     )
 
+    # Synchronize staff access with user role
     def save(self, *args, **kwargs):
-
         update_fields = kwargs.get('update_fields')
 
-        if update_fields is None:
-            self.is_staff = (
-                self.role == self.Role.MANAGER or self.is_superuser
-            )
-
-        else:
+        if update_fields is not None:
             update_fields = list(update_fields)
 
-            if (
-                'role' in update_fields
-                or 'is_superuser' in update_fields
-                or 'is_staff' in update_fields
-            ):
-                self.is_staff = (
-                    self.role == self.Role.MANAGER or self.is_superuser
-                )
+        if (
+            update_fields is None
+            or 'role' in update_fields
+            or 'is_superuser' in update_fields
+            or 'is_staff' in update_fields
+        ):
+            self.is_staff = (
+                self.role == self.Role.MANAGER
+                or self.is_superuser
+            )
 
+            # Include staff status in partial updates
+            if update_fields is not None:
                 if 'is_staff' not in update_fields:
                     update_fields.append('is_staff')
 
@@ -43,5 +43,6 @@ class User(AbstractUser):
 
         super().save(*args, **kwargs)
 
+    # Display the username
     def __str__(self):
         return self.username
