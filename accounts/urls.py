@@ -2,10 +2,17 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
 
+
+# Namespace for account-related URLs
 app_name = 'accounts'
 
+
 urlpatterns = [
+
+    # User registration
     path('register/', views.register_view, name='register'),
+
+    # User login using Django's built-in view
     path(
         'login/',
         auth_views.LoginView.as_view(
@@ -13,10 +20,14 @@ urlpatterns = [
         ),
         name='login'
     ),
+
+    # User logout using Django's built-in view
     path(
         'logout/',
         auth_views.LogoutView.as_view(),
         name='logout'
     ),
+
+    # User profile
     path('profile/', views.profile_view, name='profile'),
 ]

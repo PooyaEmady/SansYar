@@ -7,15 +7,19 @@ from django.urls import reverse
 
 from accounts.decorators import role_required
 
+
 User = get_user_model()
 
 
+# Test user registration
 class AccountRegistrationTests(TestCase):
 
     def setUp(self):
+        # Prepare registration URL and test password
         self.register_url = reverse('accounts:register')
         self.password = 'Secure-Test-Pass!2026'
 
+    # Check successful registration
     def test_successful_registration(self):
         response = self.client.post(self.register_url, {
             'username': 'newmember',
@@ -26,19 +30,23 @@ class AccountRegistrationTests(TestCase):
             'password2': self.password,
         })
 
+        # Check redirection to profile
         self.assertRedirects(
             response,
             reverse('accounts:profile')
         )
 
+        # Retrieve the registered user
         user = User.objects.get(username='newmember')
 
+        # Verify user role, password and login session
         self.assertEqual(user.role, User.Role.MEMBER)
         self.assertTrue(user.check_password(self.password))
         self.assertTrue(
             '_auth_user_id' in self.client.session
         )
 
+    # Check duplicate email validation
     def test_duplicate_email_registration(self):
         User.objects.create_user(
             username='existing',
@@ -55,6 +63,7 @@ class AccountRegistrationTests(TestCase):
             'password2': self.password,
         })
 
+        # Verify the form displays the email error
         self.assertEqual(response.status_code, 200)
         self.assertFormError(
             response.context['form'],
@@ -62,14 +71,17 @@ class AccountRegistrationTests(TestCase):
             'This email is already registered.'
         )
 
+        # Ensure the invalid registration was not saved
         self.assertFalse(
             User.objects.filter(username='newmember').exists()
         )
 
 
+# Test user login and logout
 class AccountAuthenticationTests(TestCase):
 
     def setUp(self):
+        # Create a test user
         self.password = 'Secure-Test-Pass!2026'
 
         self.user = User.objects.create_user(
@@ -78,6 +90,7 @@ class AccountAuthenticationTests(TestCase):
             password=self.password,
         )
 
+    # Check successful login
     def test_successful_login(self):
         response = self.client.post(
             reverse('accounts:login'),
@@ -87,11 +100,13 @@ class AccountAuthenticationTests(TestCase):
             }
         )
 
+        # Verify redirection to profile
         self.assertRedirects(
             response,
             reverse('accounts:profile')
         )
 
+    # Check login with an incorrect password
     def test_invalid_login(self):
         response = self.client.post(
             reverse('accounts:login'),
@@ -101,10 +116,12 @@ class AccountAuthenticationTests(TestCase):
             }
         )
 
+        # Verify login failure
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context['form'].is_valid())
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    # Check successful logout
     def test_successful_logout(self):
         self.client.force_login(self.user)
 
@@ -112,17 +129,21 @@ class AccountAuthenticationTests(TestCase):
             reverse('accounts:logout')
         )
 
+        # Verify redirection to login
         self.assertRedirects(
             response,
             reverse('accounts:login')
         )
 
+        # Ensure the user session is cleared
         self.assertNotIn('_auth_user_id', self.client.session)
 
 
+# Test user profile access
 class AccountProfileTests(TestCase):
 
     def setUp(self):
+        # Prepare profile URL and test user
         self.profile_url = reverse('accounts:profile')
 
         self.user = User.objects.create_user(
@@ -131,6 +152,7 @@ class AccountProfileTests(TestCase):
             password='Secure-Test-Pass!2026',
         )
 
+    # Check profile access for authenticated users
     def test_authenticated_user_can_view_profile(self):
         self.client.force_login(self.user)
 
@@ -139,6 +161,7 @@ class AccountProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['user'], self.user)
 
+    # Check profile access for anonymous users
     def test_anonymous_user_cannot_view_profile(self):
         response = self.client.get(self.profile_url)
 
@@ -148,6 +171,7 @@ class AccountProfileTests(TestCase):
         )
 
 
+# Test Django admin access permissions
 class AccountPermissionTests(TestCase):
 
     def setUp(self):
@@ -158,6 +182,7 @@ class AccountPermissionTests(TestCase):
             role=User.Role.MEMBER,
         )
 
+    # Ensure regular members cannot access Django admin
     def test_member_cannot_access_django_admin(self):
         self.client.force_login(self.member)
 
@@ -169,12 +194,13 @@ class AccountPermissionTests(TestCase):
         )
 
 
-
+# Test role-based access control
 class RoleRequiredDecoratorTests(TestCase):
 
     def setUp(self):
         self.factory = RequestFactory()
 
+        # Create a view protected by role requirements
         @role_required(
             User.Role.MANAGER,
             User.Role.RECEPTION,
@@ -184,6 +210,7 @@ class RoleRequiredDecoratorTests(TestCase):
 
         self.protected_view = protected_view
 
+        # Create users with different roles
         self.manager = User.objects.create_user(
             username='testmanager',
             password='Secure-Test-Pass!2026',
@@ -202,6 +229,7 @@ class RoleRequiredDecoratorTests(TestCase):
             role=User.Role.MEMBER,
         )
 
+    # Managers should have access
     def test_manager_has_access(self):
         request = self.factory.get('/protected/')
         request.user = self.manager
@@ -210,6 +238,7 @@ class RoleRequiredDecoratorTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    # Reception staff should have access
     def test_reception_has_access(self):
         request = self.factory.get('/protected/')
         request.user = self.reception
@@ -218,6 +247,7 @@ class RoleRequiredDecoratorTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    # Regular members should be denied
     def test_member_is_denied(self):
         request = self.factory.get('/protected/')
         request.user = self.member
@@ -225,6 +255,7 @@ class RoleRequiredDecoratorTests(TestCase):
         with self.assertRaises(PermissionDenied):
             self.protected_view(request)
 
+    # Anonymous users should be redirected to login
     def test_anonymous_user_is_redirected(self):
         request = self.factory.get('/protected/')
         request.user = AnonymousUser()
@@ -237,11 +268,10 @@ class RoleRequiredDecoratorTests(TestCase):
         )
 
 
-
-
-
+# Test staff status synchronization with user roles
 class UserRoleStaffTests(TestCase):
 
+    # Managers should have staff access
     def test_manager_is_staff(self):
         user = User.objects.create_user(
             username='staffmanager',
@@ -251,6 +281,7 @@ class UserRoleStaffTests(TestCase):
 
         self.assertTrue(user.is_staff)
 
+    # Members should not have staff access
     def test_member_is_not_staff(self):
         user = User.objects.create_user(
             username='staffmember',
@@ -260,6 +291,7 @@ class UserRoleStaffTests(TestCase):
 
         self.assertFalse(user.is_staff)
 
+    # Reception staff should not have staff access
     def test_reception_is_not_staff(self):
         user = User.objects.create_user(
             username='staffreception',
@@ -269,6 +301,7 @@ class UserRoleStaffTests(TestCase):
 
         self.assertFalse(user.is_staff)
 
+    # Superusers should have staff access
     def test_superuser_is_staff(self):
         user = User.objects.create_superuser(
             username='staffadmin',
@@ -278,6 +311,7 @@ class UserRoleStaffTests(TestCase):
 
         self.assertTrue(user.is_staff)
 
+    # Check staff status after changing user roles
     def test_staff_status_changes_with_role(self):
         user = User.objects.create_user(
             username='rolechange',
@@ -297,6 +331,7 @@ class UserRoleStaffTests(TestCase):
         user.refresh_from_db()
         self.assertFalse(user.is_staff)
 
+    # Check staff status during partial updates
     def test_staff_status_updates_with_update_fields(self):
         user = User.objects.create_user(
             username='partialupdate',
