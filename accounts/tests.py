@@ -345,3 +345,105 @@ class UserRoleStaffTests(TestCase):
         user.refresh_from_db()
 
         self.assertTrue(user.is_staff)
+
+
+# Profile editing tests
+class ProfileEditTests(TestCase):
+
+    def setUp(self):
+        self.url = reverse('accounts:profile_edit')
+
+        self.user = User.objects.create_user(
+            username='testuser',
+            email='test@example.com',
+            password='Test123456!'
+        )
+
+        self.client.force_login(self.user)
+
+    # Display existing profile information
+    def test_profile_edit_page(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['form'].instance,
+            self.user
+        )
+
+    # Save profile changes
+    def test_update_profile(self):
+        response = self.client.post(self.url, {
+            'first_name': 'Pari',
+            'last_name': 'Emady',
+            'email': 'new@example.com'
+        })
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, 'Pari')
+        self.assertEqual(self.user.last_name, 'Emady')
+        self.assertEqual(self.user.email, 'new@example.com')
+        self.assertRedirects(
+            response, reverse('accounts:profile')
+        )
+
+    # Allow the user's current email
+    def test_same_email(self):
+        response = self.client.post(self.url, {
+            'email': 'test@example.com'
+        })
+
+        self.assertRedirects(
+            response, reverse('accounts:profile')
+        )
+
+    # Reject duplicate email addresses
+    def test_duplicate_email(self):
+        User.objects.create_user(
+            username='otheruser',
+            email='other@example.com'
+        )
+
+        response = self.client.post(self.url, {
+            'email': 'OTHER@example.com'
+        })
+
+        self.assertFormError(
+            response.context['form'],
+            'email',
+            'This email is already registered.'
+        )
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'test@example.com')
+
+    # Prevent unauthorized role changes
+    def test_role_change(self):
+        response = self.client.post(self.url, {
+            'email': 'test@example.com',
+            'role': User.Role.MANAGER
+        })
+
+        self.assertRedirects(
+            response, reverse('accounts:profile')
+        )
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, User.Role.MEMBER)
+        self.assertFalse(self.user.is_staff)
+
+    # Prevent anonymous profile editing
+    def test_anonymous_access(self):
+        self.client.logout()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+
+        response = self.client.post(self.url, {
+            'email': 'changed@example.com'
+        })
+        self.assertEqual(response.status_code, 302)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'test@example.com')

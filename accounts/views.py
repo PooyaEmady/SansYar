@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 
-from .forms import SignUpForm
+from .forms import SignUpForm, ProfileEditForm
 
 
 # Handle user registration
@@ -41,4 +41,26 @@ def profile_view(request):
         request,
         'accounts/profile.html',
         {'user': request.user}
+    )
+
+# Allow users to edit their own profile
+@login_required
+def profile_edit_view(request):
+    if request.method == 'POST':
+        form = ProfileEditForm(
+            request.POST,
+            instance=request.user
+        )
+
+        if form.is_valid():
+            form.save()
+            return redirect('accounts:profile')
+
+    else:
+        form = ProfileEditForm(instance=request.user)
+
+    return render(
+        request,
+        'accounts/profile_edit.html',
+        {'form': form}
     )
