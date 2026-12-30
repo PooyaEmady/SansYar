@@ -447,3 +447,26 @@ class ProfileEditTests(TestCase):
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'test@example.com')
+        
+        
+        # Verify manager permissions in Django admin
+class ManagerPermissionTests(TestCase):
+
+    def setUp(self):
+        self.manager = User.objects.create_user(
+            username='manager',
+            password='Test123456!',
+            role=User.Role.MANAGER
+        )
+
+        self.client.force_login(self.manager)
+
+    # Allow manager access to the admin panel
+    def test_manager_admin_access(self):
+        response = self.client.get('/admin/')
+        self.assertEqual(response.status_code, 200)
+
+    # Prevent user management without permission
+    def test_manager_cannot_manage_users(self):
+        response = self.client.get('/admin/accounts/user/')
+        self.assertEqual(response.status_code, 403)
