@@ -30,4 +30,12 @@ urlpatterns = [
 
     # User profile
     path('profile/', views.profile_view, name='profile'),
+    
+    # Edit user profile
+    path(
+    'profile/edit/',
+    views.profile_edit_view,
+    name='profile_edit'
+    ),
+
 ]

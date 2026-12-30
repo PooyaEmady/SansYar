@@ -38,3 +38,26 @@ class SignUpForm(UserCreationForm):
             user.save()
 
         return user
+    
+# Form for editing personal information
+class ProfileEditForm(forms.ModelForm):
+
+    email = forms.EmailField(required=True)
+
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name', 'email')
+
+    # Prevent duplicate email addresses
+    def clean_email(self):
+        email = self.cleaned_data['email']
+
+        if User.objects.filter(
+            email__iexact=email
+            ).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                'This email is already registered.'
+            )
+
+        return email
+    
