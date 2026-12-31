@@ -69,21 +69,23 @@ class Membership(models.Model):
 
     def save(self, *args, **kwargs):
 
-        # Preserve plan details at creation
+        # Preserve original plan details
         if self._state.adding:
             self.duration_days = self.plan.duration_days
             self.price_paid = self.plan.price
 
-        # Calculate the inclusive expiration date
+        # Calculate expiration date
         self.end_date = self.start_date + timedelta(
             days=self.duration_days - 1
         )
 
-        # Include expiration date in partial updates
-        if 'update_fields' in kwargs and kwargs['update_fields'] is not None:
-            if 'start_date' in kwargs['update_fields']:
-                update_fields = list(kwargs['update_fields'])
+        # Update expiration date when start date changes
+        update_fields = kwargs.get('update_fields')
 
+        if update_fields is not None:
+            update_fields = list(update_fields)
+
+            if 'start_date' in update_fields:
                 if 'end_date' not in update_fields:
                     update_fields.append('end_date')
 
