@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     'gym_sessions',
 
     # Django applications
+    'reservations',
+    'payments',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
