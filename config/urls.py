@@ -10,4 +10,6 @@ urlpatterns = [
 
     # Include account application URLs
     path('accounts/', include('accounts.urls')),
+    path("reservations/",include("reservations.urls")),
+    path("payments/",include("payments.urls")),
 ]
